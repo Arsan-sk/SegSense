@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { ImageCapture } from "./ImageCapture";
+import { ClassificationResult, ClassificationData } from "./ClassificationResult";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
+import { Home, Trash2, TrendingUp, Award } from "lucide-react";
+
+const mockAreas = ["Area A", "Area B", "Area C"];
+const mockDustbins = Array.from({ length: 10 }, (_, i) => `Household ${i + 1}`);
+
+const wasteCategories = ["Biodegradable", "Plastic", "Metal", "Paper", "Glass", "Hazardous"];
+
+const mockClassifyWaste = (imageData: string): ClassificationData => {
+  const category = wasteCategories[Math.floor(Math.random() * wasteCategories.length)];
+  const confidence = 0.7 + Math.random() * 0.3;
+  const isCorrect = Math.random() > 0.3; // 70% correct rate for demo
+  
+  const suggestions = {
+    Biodegradable: ["Consider composting at home", "Separate wet and dry waste"],
+    Plastic: ["Check recycling symbols", "Avoid single-use plastics"],
+    Metal: ["Clean containers before disposal", "Separate aluminum from steel"],
+    Paper: ["Remove staples and clips", "Keep dry for better recycling"],
+    Glass: ["Handle with care", "Separate by color if possible"],
+    Hazardous: ["Take to designated disposal centers", "Never mix with regular waste"]
+  };
+
+  return {
+    category,
+    confidence,
+    isCorrect,
+    suggestions: suggestions[category as keyof typeof suggestions] || []
+  };
+};
+
+const pieColors = ["#10b981", "#3b82f6", "#6b7280", "#eab308", "#8b5cf6", "#ef4444"];
+
+export function HouseholdDashboard() {
+  const [selectedArea, setSelectedArea] = useState<string>("");
+  const [selectedDustbin, setSelectedDustbin] = useState<string>("");
+  const [classificationResult, setClassificationResult] = useState<ClassificationData | null>(null);
+  const [wasteHistory, setWasteHistory] = useState<any[]>([]);
+
+  const handleImageCapture = (imageData: string, source: 'upload' | 'camera') => {
+    const result = mockClassifyWaste(imageData);
+    setClassificationResult(result);
+    
+    // Add to history
+    const newEntry = {
+      id: Date.now(),
+      timestamp: new Date().toISOString(),
+      category: result.category,
+      confidence: result.confidence,
+      isCorrect: result.isCorrect,
+      source
+    };
+    setWasteHistory(prev => [newEntry, ...prev.slice(0, 9)]); // Keep last 10 entries
+  };
+
+  const wasteCounts = wasteCategories.map(category => ({
+    name: category,
+    count: wasteHistory.filter(item => item.category === category).length,
+    fill: pieColors[wasteCategories.indexOf(category)]
+  }));
+
+  const complianceRate = wasteHistory.length > 0 
+    ? (wasteHistory.filter(item => item.isCorrect).length / wasteHistory.length * 100).toFixed(1)
+    : "0";
+
+  return (
+    <div className="container mx-auto px-4 py-6 space-y-6">
+      <div className="flex items-center gap-3 mb-6">
+        <Home className="w-6 h-6 text-civic-primary" />
+        <h2 className="text-2xl font-bold text-foreground">Household Dashboard</h2>
+      </div>
+
+      {/* Area and Dustbin Selection */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Select Your Location</CardTitle>
+            <CardDescription>Choose your area and household number</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Select value={selectedArea} onValueChange={setSelectedArea}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Area" />
+              </SelectTrigger>
+              <SelectContent>
+                {mockAreas.map(area => (
+                  <SelectItem key={area} value={area}>{area}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            <Select value={selectedDustbin} onValueChange={setSelectedDustbin} disabled={!selectedArea}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Household" />
+              </SelectTrigger>
+              <SelectContent>
+                {mockDustbins.map(dustbin => (
+                  <SelectItem key={dustbin} value={dustbin}>{dustbin}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </CardContent>
+        </Card>
+
+        {/* Quick Stats */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Award className="w-5 h-5" />
+              Your Progress
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-muted-foreground">Compliance Rate</span>
+              <Badge variant={parseFloat(complianceRate) > 70 ? "default" : "destructive"}>
+                {complianceRate}%
+              </Badge>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-muted-foreground">Items Classified</span>
+              <span className="font-semibold">{wasteHistory.length}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-muted-foreground">This Week</span>
+              <Badge variant="outline">{wasteHistory.length} items</Badge>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Classification Section */}
+      {selectedArea && selectedDustbin && !classificationResult && (
+        <ImageCapture onImageCapture={handleImageCapture} />
+      )}
+
+      {/* Classification Result */}
+      {classificationResult && (
+        <ClassificationResult 
+          result={classificationResult} 
+          onClose={() => setClassificationResult(null)} 
+        />
+      )}
+
+      {/* Analytics */}
+      {wasteHistory.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="w-5 h-5" />
+                Waste Composition
+              </CardTitle>
+              <CardDescription>Your waste breakdown by category</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <Pie
+                    data={wasteCounts}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={100}
+                    dataKey="count"
+                    label={({ name, value }) => value > 0 ? `${name}: ${value}` : ''}
+                  >
+                    {wasteCounts.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.fill} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>Your latest waste classifications</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3 max-h-60 overflow-y-auto">
+                {wasteHistory.slice(0, 5).map(item => (
+                  <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                    <div>
+                      <p className="font-medium text-sm">{item.category}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(item.timestamp).toLocaleString()}
+                      </p>
+                    </div>
+                    <Badge variant={item.isCorrect ? "default" : "destructive"}>
+                      {item.isCorrect ? "✓" : "✗"}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
