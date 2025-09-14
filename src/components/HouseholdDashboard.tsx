@@ -41,11 +41,21 @@ export function HouseholdDashboard() {
 
   const handleImageCapture = async (imageData: string, source: 'upload' | 'camera') => {
     const pred = await predict(imageData);
+    const topK = await (async () => {
+      try {
+        const { predictTopK } = await import("@/lib/classifier");
+        return await predictTopK(imageData, 3);
+      } catch {
+        return [] as { category: string; confidence: number }[];
+      }
+    })();
     const result: ClassificationData = {
       category: pred.category,
       confidence: pred.confidence,
       isCorrect: Math.random() > 0.3, // Placeholder correctness until human feedback loop exists
       suggestions: suggestionsMap[pred.category] || [],
+      topK: topK.filter((i) => i.category !== pred.category),
+      imageDataUrl: imageData,
     };
     setClassificationResult(result);
 
@@ -227,15 +237,21 @@ export function HouseholdDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3 max-h-60 overflow-y-auto">
-                {wasteHistory.slice(0, 5).map((item) => (
-                  <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                    <div>
-                      <p className="font-medium text-sm">{item.category}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {new Date(item.timestamp).toLocaleString()}
-                      </p>
+                {wasteHistory.slice(0, 6).map((item) => (
+                  <div key={item.id} className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
+                    {item.imageDataUrl ? (
+                      <img src={item.imageDataUrl} alt={item.category} className="w-12 h-12 object-cover rounded-md border" />
+                    ) : (
+                      <div className="w-12 h-12 rounded-md bg-muted" />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-sm truncate">{item.category}</p>
+                        <span className="text-xs text-green-600 font-medium">{Math.round((item.confidence || 0) * 100)}%</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">{new Date(item.timestamp).toLocaleString()}</p>
                     </div>
-                    <Badge variant={item.isCorrect ? "default" : "destructive"}>
+                    <Badge variant={item.isCorrect ? "default" : "destructive"} className="shrink-0">
                       {item.isCorrect ? "✓" : "✗"}
                     </Badge>
                   </div>

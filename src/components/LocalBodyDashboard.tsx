@@ -247,7 +247,7 @@ export function LocalBodyDashboard() {
                       <div className="text-sm text-destructive">{aiError}</div>
                     )}
                     {!aiLoading && !aiError && aiText && (
-                      <ScrollArea className="max-h-[60vh] md:max-h-[50vh] pr-4">
+                      <ScrollArea className="h-[60vh] md:h-[50vh] pr-4">
                         <div className="prose prose-sm dark:prose-invert max-w-none">
                           <ReactMarkdown>{aiText}</ReactMarkdown>
                         </div>

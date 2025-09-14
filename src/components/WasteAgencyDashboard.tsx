@@ -327,7 +327,7 @@ export function WasteAgencyDashboard() {
             {reportLoading && <div className="text-sm text-muted-foreground">Generating report…</div>}
             {!reportLoading && reportError && <div className="text-sm text-destructive">{reportError}</div>}
             {!reportLoading && !reportError && (
-              <ScrollArea className="max-h-[70vh] pr-4">
+              <ScrollArea className="h-[70vh] pr-4">
                 <div className="prose prose-sm dark:prose-invert max-w-none">
                   <ReactMarkdown>{reportText || "No report available."}</ReactMarkdown>
                 </div>

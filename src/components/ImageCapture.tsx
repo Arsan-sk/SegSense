@@ -31,6 +31,16 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
     };
   }, []);
 
+  // Start/stop camera when the dialog opens/closes to ensure refs are mounted
+  useEffect(() => {
+    if (cameraOpen) {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraOpen]);
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -50,8 +60,17 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
       await initYolo();
       setYoloReady(true);
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      // Wait until video element is mounted
+      let attempts = 0;
+      while (!videoRef.current && attempts < 20) {
+        await new Promise((r) => setTimeout(r, 50));
+        attempts++;
+      }
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        // Some browsers require playsInline & muted to auto-play
+        videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.muted = true;
         await videoRef.current.play();
         setIsUsingCamera(true);
         startProcessingLoop();
@@ -102,7 +121,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
           const { x, y, w, h, score } = det;
           // Draw thicker boxes (~30% thicker than previous 2px -> ~2.6). Use 3px for clarity.
           oCtx.strokeStyle = '#22c55e';
-          oCtx.lineWidth = 3;
+          oCtx.lineWidth = 2.6; // ~30% thicker than previous 2px
           oCtx.strokeRect(x, y, w, h);
 
           const key = `${Math.round(x)}-${Math.round(y)}-${Math.round(w)}-${Math.round(h)}`;
@@ -184,7 +203,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
     if (imageData) {
       setCapturedImage(imageData);
       onImageCapture(imageData, 'camera');
-      stopCamera();
+      // do not immediately stop camera so user can see overlay; keep dialog open behavior controlled by parent
     }
   };
 
@@ -251,7 +270,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
               </Button>
               <Button
                 variant="outline"
-                onClick={() => { setCameraOpen(true); startCamera(); }}
+                onClick={() => { setCameraOpen(true); }}
                 className="h-24 flex-col"
               >
                 <Camera className="w-6 h-6 mb-2" />
@@ -281,6 +300,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
                 className="absolute inset-0 w-full h-full object-cover rounded-lg bg-muted"
                 autoPlay
                 muted
+                playsInline
               />
               <canvas
                 ref={overlayCanvasRef}
@@ -290,7 +310,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
               <canvas ref={processCanvasRef} className="hidden" />
             </div>
             <div className="flex gap-2">
-              <Button onClick={async () => { await capturePhoto(); setCameraOpen(false); }} className="flex-1" disabled={!yoloReady}>
+              <Button onClick={async () => { await capturePhoto(); setCameraOpen(false); }} className="flex-1 transition-transform duration-150 hover:scale-[1.02] hover:shadow-[0_0_12px_rgba(34,197,94,0.45)]" disabled={!yoloReady}>
                 <Camera className="w-4 h-4 mr-2" />
                 Capture & Classify
               </Button>

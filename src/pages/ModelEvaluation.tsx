@@ -185,13 +185,9 @@ export default function ModelEvaluationPage() {
         </CardHeader>
         <CardContent>
           {data?.modelCardMarkdown ? (
-            <div className="max-h-[60vh]">
-              <div className="relative h-full">
-                <div className="overflow-y-auto pr-4 h-full">
-                  <div className="prose dark:prose-invert max-w-none">
-                    <ReactMarkdown>{data.modelCardMarkdown}</ReactMarkdown>
-                  </div>
-                </div>
+            <div className="h-[60vh] overflow-y-auto pr-4">
+              <div className="prose dark:prose-invert max-w-none">
+                <ReactMarkdown>{data.modelCardMarkdown}</ReactMarkdown>
               </div>
             </div>
           ) : (

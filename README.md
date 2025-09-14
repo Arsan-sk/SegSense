@@ -50,6 +50,25 @@ npm run dev
 - Click on "New codespace" to launch a new Codespace environment.
 - Edit files directly within the Codespace and commit and push your changes once you're done.
 
+## Model and dataset details
+
+- Object detection: YOLOv8n ONNX via onnxruntime-web (browser). The app first attempts to load /public/model/yolov8n.onnx; if not present, it falls back to a CDN-hosted model. Detection runs on the client.
+- Classification: TensorFlow.js image classifier. If /public/model/model.json exists, the app auto-initializes it on startup and uses it to classify detected regions. Otherwise, a mock classifier is used.
+- Dataset: Combined TrashNet + TACO, as referenced in public/model/eval.json and docs/ML_FINE_TUNING.md. Example class set: Biodegradable, Plastic, Metal, Paper, Glass, Hazardous.
+- Training approach: MobileNetV2 fine-tuning (see docs/ML_FINE_TUNING.md for a reference pipeline). Converted to TFJS for browser inference.
+- Evaluation: See public/model/eval.json for accuracy/precision/recall and confusion matrix. Example snapshot shows ~0.89 accuracy.
+- UI integration: YOLO detects bounding boxes on video frames. Each detection is cropped and passed to the classifier; the primary category and confidence are displayed on the overlay, and a result card shows primary + top-3 alternatives.
+
+## Running locally
+
+1. Install dependencies
+   - `npm install`
+2. Start dev server
+   - `npm run dev`
+3. Optional models
+   - Place your TFJS classifier under `public/model/model.json` (+ shards)
+   - Place a YOLOv8 ONNX model as `public/model/yolov8n.onnx` for offline use
+
 ## What technologies are used for this project?
 
 This project is built with:
@@ -59,6 +78,8 @@ This project is built with:
 - React
 - shadcn-ui
 - Tailwind CSS
+- onnxruntime-web (browser inference)
+- TensorFlow.js (browser inference)
 
 ## How can I deploy this project?
 
