@@ -65,6 +65,7 @@ export function HouseholdDashboard() {
         confidence: result.confidence,
         isCorrect: result.isCorrect,
         source,
+        imageDataUrl: imageData,
       });
     }
   };

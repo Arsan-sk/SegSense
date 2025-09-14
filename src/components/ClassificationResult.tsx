@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle, XCircle, Leaf, Trash2, Wrench, FileText, Wine, Zap } from "lucide-react";
@@ -39,7 +40,7 @@ export function ClassificationResult({ result, onClose }: ClassificationResultPr
   const colorClass = categoryColors[result.category as keyof typeof categoryColors] || "bg-gray-100 text-gray-800";
 
   // Flip card interaction
-  const [flipped, setFlipped] = React.useState(false);
+  const [flipped, setFlipped] = useState(false);
 
   return (
     <Card className="w-full max-w-md mx-auto border-l-4 border-l-primary">

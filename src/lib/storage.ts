@@ -9,6 +9,7 @@ export interface ClassificationRecord {
   confidence: number; // 0..1
   isCorrect: boolean;
   source: ClassificationSource;
+  imageDataUrl?: string; // optional thumbnail for recent activity
 }
 
 export interface BinState {
