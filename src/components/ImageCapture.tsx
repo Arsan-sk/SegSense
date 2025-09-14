@@ -17,6 +17,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
   const [detections, setDetections] = useState<YoloDetection[]>([]);
   const [labelsMap, setLabelsMap] = useState<Record<string, string>>({});
   const [yoloReady, setYoloReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -55,11 +56,24 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
   };
 
   const startCamera = async () => {
+    setCameraError(null);
+    // Try to init YOLO, but don't fail the camera if YOLO fails (show video anyway)
     try {
-      // Init YOLO session (tries local /model/yolov8n.onnx, falls back to CDN)
       await initYolo();
       setYoloReady(true);
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    } catch (e) {
+      console.warn('YOLO init failed; continuing with camera only', e);
+      setYoloReady(false);
+    }
+
+    try {
+      let stream: MediaStream | null = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      } catch {
+        // Fallback for desktops or when env camera not available
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       // Wait until video element is mounted
       let attempts = 0;
       while (!videoRef.current && attempts < 20) {
@@ -70,13 +84,22 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
         videoRef.current.srcObject = stream;
         // Some browsers require playsInline & muted to auto-play
         videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.setAttribute('autoplay', 'true');
         videoRef.current.muted = true;
+        // Wait metadata before play
+        await new Promise<void>((resolve) => {
+          const v = videoRef.current!;
+          if (v.readyState >= 1) return resolve();
+          const handler = () => { v.removeEventListener('loadedmetadata', handler); resolve(); };
+          v.addEventListener('loadedmetadata', handler);
+        });
         await videoRef.current.play();
         setIsUsingCamera(true);
         startProcessingLoop();
       }
-    } catch (error) {
-      console.error('Error accessing camera or initializing YOLO:', error);
+    } catch (error: any) {
+      console.error('Error accessing camera stream:', error);
+      setCameraError(error?.message || 'Failed to access camera. Please allow camera permissions.');
     }
   };
 
@@ -112,7 +135,11 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
       oCtx.clearRect(0, 0, oCanvas.width, oCanvas.height);
 
       try {
-        // Run YOLO detection at ~8 FPS max
+        // Run YOLO detection at ~8 FPS max only when dialog is open and YOLO is ready
+        if (!cameraOpen || !yoloReady) {
+          rafRef.current = requestAnimationFrame(loop);
+          return;
+        }
         const detections = await detectYolo(pCanvas, { scoreThreshold: 0.25, maxDetections: 3 });
         setDetections(detections);
 
@@ -224,7 +251,10 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
 
   const resetCapture = () => {
     setCapturedImage(null);
-    stopCamera();
+    // keep camera state unchanged; if dialog is open, continue live feed
+    if (!cameraOpen) {
+      stopCamera();
+    }
   };
 
   return (
@@ -286,6 +316,15 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
             />
           </div>
         )}
+
+        {/* Always show Live Camera action even after capture */}
+        {capturedImage && (
+          <div className="flex justify-end">
+            <Button variant="outline" onClick={() => { setCameraOpen(true); }}>
+              <Camera className="w-4 h-4 mr-2" /> Open Live Camera
+            </Button>
+          </div>
+        )}
       </CardContent>
 
       <Dialog open={cameraOpen} onOpenChange={(open) => { setCameraOpen(open); if (!open) stopCamera(); }}>
@@ -295,6 +334,11 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
           </DialogHeader>
           <div className="space-y-4">
             <div className="relative w-full" style={{ aspectRatio: '4 / 3' }}>
+              {cameraError && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-destructive/10 text-destructive p-4 rounded-lg">
+                  {cameraError}
+                </div>
+              )}
               <video
                 ref={videoRef}
                 className="absolute inset-0 w-full h-full object-cover rounded-lg bg-muted"

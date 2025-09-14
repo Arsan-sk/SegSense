@@ -18,6 +18,7 @@ export type WasteCategory =
   | "Glass"
   | "Hazardous";
 
+// Base categories used throughout the app. Keep order stable for model indices.
 export const WASTE_CATEGORIES: WasteCategory[] = [
   "Biodegradable",
   "Plastic",
@@ -26,6 +27,56 @@ export const WASTE_CATEGORIES: WasteCategory[] = [
   "Glass",
   "Hazardous",
 ];
+
+// Optional extended label synonyms coming from general models. These map to the above set.
+export const LABEL_SYNONYMS: Record<string, WasteCategory> = {
+  // plastics
+  plastic: "Plastic",
+  bottle: "Plastic",
+  packet: "Plastic",
+  pet: "Plastic",
+  poly: "Plastic",
+  // glass
+  glass: "Glass",
+  jar: "Glass",
+  cup: "Glass",
+  wine: "Glass",
+  // metal
+  can: "Metal",
+  aluminium: "Metal",
+  aluminum: "Metal",
+  steel: "Metal",
+  tin: "Metal",
+  // paper/card
+  paper: "Paper",
+  cardboard: "Paper",
+  carton: "Paper",
+  newspaper: "Paper",
+  book: "Paper",
+  paperboard: "Paper",
+  // organics
+  organic: "Biodegradable",
+  food: "Biodegradable",
+  banana: "Biodegradable",
+  apple: "Biodegradable",
+  vegetable: "Biodegradable",
+  fruit: "Biodegradable",
+  compost: "Biodegradable",
+  // hazardous / e-waste
+  battery: "Hazardous",
+  electronics: "Hazardous",
+  phone: "Hazardous",
+  laptop: "Hazardous",
+  circuit: "Hazardous",
+  pcb: "Hazardous",
+  // textile -> map to Plastic bucket by default
+  textile: "Plastic",
+  fabric: "Plastic",
+  cloth: "Plastic",
+  clothes: "Plastic",
+  denim: "Plastic",
+  jeans: "Plastic",
+};
 
 export type BinStatus = "low" | "warning" | "full" | "ok";
 

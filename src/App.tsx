@@ -8,26 +8,28 @@ import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import ModelEvaluationPage from "./pages/ModelEvaluation";
 import { initClassifier } from "@/lib/classifier";
+import { subscribeSelectedModel, getSelectedModelId } from "@/lib/modelManager";
 
 const queryClient = new QueryClient();
 
 const App = () => {
   useEffect(() => {
-    // Initialize TF.js classifier if a model is available. Enabled by default unless explicitly disabled.
+    // Initialize classifier based on selected model
     (async () => {
       try {
-        const enableTf = (import.meta as any).env?.VITE_ENABLE_TFJS !== 'false';
-        if (!enableTf) return; // allow explicit opt-out
-        const res = await fetch("/model/model.json", { method: "HEAD" });
-        if (res.ok) {
-          await initClassifier({ mode: "tfjs", modelUrl: "/model/model.json" });
-          // eslint-disable-next-line no-console
-          console.log("TF.js model loaded for classifier");
-        }
+        await initClassifier();
       } catch {
-        // fallback to mock
+        // ignore
       }
     })();
+
+    // Re-init when model selection changes
+    const unsub = subscribeSelectedModel(async () => {
+      try {
+        await initClassifier();
+      } catch {}
+    });
+    return () => { try { (unsub as any)?.(); } catch {} };
   }, []);
 
   return (

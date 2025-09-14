@@ -2,6 +2,8 @@ import { Recycle, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useEffect, useState } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getModelsList, getSelectedModelId, setSelectedModelId } from "@/lib/modelManager";
 
 interface HeaderProps {
   currentRole?: string;
@@ -11,6 +13,7 @@ interface HeaderProps {
 export function Header({ currentRole, onBackToHome }: HeaderProps) {
   const [aiOpen, setAiOpen] = useState(false);
   const [apiKey, setApiKey] = useState<string>("");
+  const [modelId, setModelId] = useState<string>(getSelectedModelId());
 
   // Auto-load any saved key on refresh/open for better UX
   useEffect(() => {
@@ -27,6 +30,11 @@ export function Header({ currentRole, onBackToHome }: HeaderProps) {
     } catch {}
   };
 
+  const handleModelChange = (id: string) => {
+    setModelId(id);
+    setSelectedModelId(id);
+  };
+
   return (
     <header className="bg-card/90 backdrop-blur-sm border-b border-border/50 sticky top-0 z-50">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -41,6 +49,18 @@ export function Header({ currentRole, onBackToHome }: HeaderProps) {
         </div>
         
         <div className="flex items-center gap-3">
+          <div className="w-56">
+            <Select value={modelId} onValueChange={handleModelChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Model" />
+              </SelectTrigger>
+              <SelectContent>
+                {getModelsList().map((m) => (
+                  <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Button variant="outline" size="sm" onClick={() => setAiOpen(true)}>
             <KeyRound className="w-4 h-4 mr-2" /> AI Settings
           </Button>
