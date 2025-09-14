@@ -1,5 +1,7 @@
-import { Recycle } from "lucide-react";
+import { Recycle, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useEffect, useState } from "react";
 
 interface HeaderProps {
   currentRole?: string;
@@ -7,6 +9,24 @@ interface HeaderProps {
 }
 
 export function Header({ currentRole, onBackToHome }: HeaderProps) {
+  const [aiOpen, setAiOpen] = useState(false);
+  const [apiKey, setApiKey] = useState<string>("");
+
+  // Auto-load any saved key on refresh/open for better UX
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('segsense.gemini_api_key');
+      if (saved) setApiKey(saved);
+    } catch {}
+  }, []);
+
+  const saveKey = () => {
+    try {
+      localStorage.setItem('segsense.gemini_api_key', apiKey.trim());
+      setAiOpen(false);
+    } catch {}
+  };
+
   return (
     <header className="bg-card/90 backdrop-blur-sm border-b border-border/50 sticky top-0 z-50">
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
@@ -20,20 +40,49 @@ export function Header({ currentRole, onBackToHome }: HeaderProps) {
           </div>
         </div>
         
-        {currentRole && (
-          <div className="flex items-center space-x-4">
-            <div className="text-right">
-              <p className="text-sm text-muted-foreground">Current Role</p>
-              <p className="font-semibold text-foreground">{currentRole}</p>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => setAiOpen(true)}>
+            <KeyRound className="w-4 h-4 mr-2" /> AI Settings
+          </Button>
+          {currentRole && (
+            <div className="flex items-center space-x-4">
+              <div className="text-right">
+                <p className="text-sm text-muted-foreground">Current Role</p>
+                <p className="font-semibold text-foreground">{currentRole}</p>
+              </div>
+              {onBackToHome && (
+                <Button variant="outline" onClick={onBackToHome}>
+                  Switch Role
+                </Button>
+              )}
             </div>
-            {onBackToHome && (
-              <Button variant="outline" onClick={onBackToHome}>
-                Switch Role
-              </Button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      <Dialog open={aiOpen} onOpenChange={setAiOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>AI Settings</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Paste your Gemini API key. It will only be stored locally in your browser.
+            </p>
+            <input
+              className="w-full px-3 py-2 rounded-md border bg-background"
+              type="password"
+              placeholder="Gemini API Key"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <Button onClick={saveKey}>Save</Button>
+              <Button variant="outline" onClick={() => setAiOpen(false)}>Cancel</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

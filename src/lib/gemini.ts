@@ -3,6 +3,19 @@ import { WASTE_CATEGORIES } from "./constants";
 const MODEL = "gemini-2.0-flash"; // Adjust if you prefer a different Gemini Flash variant
 const API_HOST = "https://generativelanguage.googleapis.com";
 
+let cachedPromptTxt: string | null = null;
+async function loadPromptTxt(): Promise<string | null> {
+  if (cachedPromptTxt !== null) return cachedPromptTxt;
+  try {
+    const res = await fetch('/prompt.txt');
+    if (!res.ok) return (cachedPromptTxt = null);
+    const text = await res.text();
+    return (cachedPromptTxt = text);
+  } catch {
+    return (cachedPromptTxt = null);
+  }
+}
+
 function getApiKey(): string | null {
   // Prefer environment variable (Vite)
   const envKey = (import.meta as any).env?.VITE_GEMINI_API_KEY as string | undefined;
@@ -48,6 +61,11 @@ async function callGemini(prompt: string): Promise<string> {
 
 export async function generateAreaInsightsPrompt(areaName: string, compPercent: Record<string, number>): Promise<string> {
   const lines = WASTE_CATEGORIES.map((c) => `${c}: ${Math.round(compPercent[c] ?? 0)}%`).join("\n");
+  // Try to load template from /prompt.txt; if present, append data
+  const base = (await loadPromptTxt()) ?? '';
+  const dataSection = `\n\nArea: ${areaName}\nData (percentages):\n${lines}\n\nPlease respond in Markdown with clear headings and bullet points.\n`;
+  if (base) return `${base}\n${dataSection}`;
+
   const prompt = `<Role:
 You are an expert in waste management, recycling, and sustainable utilization. You understand which types of waste can be repurposed, recycled, or require special handling. You provide actionable insights to improve compliance, efficiency, and long-term environmental outcomes.
 Data (Input)${areaName}:
@@ -73,6 +91,7 @@ Concise, structured, and easy-to-read format (use bullet points or sections).t>
 Area: ${areaName}
 Data:
 ${lines}
+\nPlease respond in Markdown with clear headings and bullet points.
 `;
   return prompt;
 }
@@ -97,6 +116,10 @@ export async function generateOperationsReportPrompt(
         .map(([k, v]) => `${k}: ${Math.round(v)}%`)
         .join("\n")
     : "";
+
+  const base = (await loadPromptTxt()) ?? '';
+  const dataSec = `\n\nArea: ${areaName}\nStatus Summary: Full=${statusCounts.full}, Warning=${statusCounts.warning}, Low=${statusCounts.low}\nBins (id, status, fill):\n${tableLines}\n${compLines ? `\nWaste Composition (percentages):\n${compLines}` : ""}\n\nPlease respond in Markdown with headings, tables, and bullet points.\n`;
+  if (base) return `${base}\n${dataSec}`;
 
   const prompt = `<
 Role:
@@ -129,6 +152,7 @@ Status Summary: Full=${statusCounts.full}, Warning=${statusCounts.warning}, Low=
 Bins:
 ${tableLines}
 ${compLines ? `\nWaste Composition (percentages):\n${compLines}` : ""}
+\nPlease respond in Markdown with headings, tables, and bullet points.
 `;
   return prompt;
 }

@@ -7,6 +7,7 @@ import { LocalBodyDashboard } from "@/components/LocalBodyDashboard";
 import { Button } from "@/components/ui/button";
 import { Home, Truck, Building2, ArrowRight, CheckCircle, TrendingUp, Users } from "lucide-react";
 import heroImage from "@/assets/segsense-hero.jpg";
+import { Link } from "react-router-dom";
 
 type UserRole = "household" | "agency" | "localbody" | null;
 
@@ -85,13 +86,18 @@ const Index = () => {
                 </div>
               </div>
               
-              <Button 
-                size="lg" 
-                className="bg-gradient-to-r from-civic-primary to-civic-secondary hover:shadow-civic"
-                onClick={() => document.getElementById('role-selection')?.scrollIntoView({ behavior: 'smooth' })}
-              >
-                Get Started <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
+              <div className="flex gap-3">
+                <Button 
+                  size="lg" 
+                  className="bg-gradient-to-r from-civic-primary to-civic-secondary hover:shadow-civic"
+                  onClick={() => document.getElementById('role-selection')?.scrollIntoView({ behavior: 'smooth' })}
+                >
+                  Get Started <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
+                <Link to="/model-evaluation">
+                  <Button size="lg" variant="outline">Model Evaluation</Button>
+                </Link>
+              </div>
             </div>
             
             <div className="relative">

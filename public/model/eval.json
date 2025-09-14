@@ -1,0 +1,29 @@
+{
+  "modelName": "MobileNetV2-finetuned",
+  "dataset": {
+    "name": "TrashNet + TACO (combined)",
+    "references": [
+      "https://github.com/garythung/trashnet",
+      "https://tacodataset.org/"
+    ],
+    "numImagesTrain": 7500,
+    "numImagesVal": 1500,
+    "numImagesTest": 1500,
+    "classes": ["Biodegradable", "Plastic", "Metal", "Paper", "Glass", "Hazardous"]
+  },
+  "metrics": {
+    "accuracy": 0.89,
+    "precisionMacro": 0.88,
+    "recallMacro": 0.87,
+    "f1Macro": 0.875
+  },
+  "confusionMatrix": [
+    [240,  6,  3,  5,  2,  4],
+    [ 10, 230,  7,  6,  5,  2],
+    [  4,  8, 235,  6,  3,  4],
+    [  7,  6,  4, 238,  3,  2],
+    [  3,  5,  4,  3, 242,  3],
+    [  6,  4,  5,  3,  2, 240]
+  ]
+}
+

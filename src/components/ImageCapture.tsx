@@ -4,40 +4,26 @@ import { Button } from "@/components/ui/button";
 import { Camera, Upload, X } from "lucide-react";
 import { predict } from "@/lib/classifier";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { initYolo, detectYolo, type YoloDetection } from "@/lib/yolo";
 
 interface ImageCaptureProps {
   onImageCapture: (imageData: string, source: 'upload' | 'camera') => void;
-}
-
-// Dynamically load OpenCV.js when needed
-async function loadOpenCV(): Promise<void> {
-  if (typeof (window as any).cv !== 'undefined') return;
-  await new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://docs.opencv.org/4.x/opencv.js';
-    script.async = true;
-    script.onload = () => {
-      (window as any).cv['onRuntimeInitialized'] = () => resolve();
-    };
-    script.onerror = () => reject(new Error('Failed to load OpenCV.js'));
-    document.body.appendChild(script);
-  });
 }
 
 export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [isUsingCamera, setIsUsingCamera] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [detectedBox, setDetectedBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [predictedLabel, setPredictedLabel] = useState<string | null>(null);
-  const [cvReady, setCvReady] = useState(false);
+  const [detections, setDetections] = useState<YoloDetection[]>([]);
+  const [labelsMap, setLabelsMap] = useState<Record<string, string>>({});
+  const [yoloReady, setYoloReady] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const processCanvasRef = useRef<HTMLCanvasElement>(null); // hidden for processing
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null); // visible overlay
   const rafRef = useRef<number | null>(null);
-  const lastPredTimeRef = useRef<number>(0);
+  const lastPredTimeRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     return () => {
@@ -60,8 +46,9 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
 
   const startCamera = async () => {
     try {
-      await loadOpenCV();
-      setCvReady(true);
+      // Init YOLO session (tries local /model/yolov8n.onnx, falls back to CDN)
+      await initYolo();
+      setYoloReady(true);
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -70,13 +57,13 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
         startProcessingLoop();
       }
     } catch (error) {
-      console.error('Error accessing camera or OpenCV:', error);
+      console.error('Error accessing camera or initializing YOLO:', error);
     }
   };
 
   const startProcessingLoop = () => {
     const loop = async () => {
-      if (!videoRef.current || !processCanvasRef.current || !overlayCanvasRef.current || !(window as any).cv) {
+      if (!videoRef.current || !processCanvasRef.current || !overlayCanvasRef.current) {
         rafRef.current = requestAnimationFrame(loop);
         return;
       }
@@ -106,83 +93,53 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
       oCtx.clearRect(0, 0, oCanvas.width, oCanvas.height);
 
       try {
-        const cv: any = (window as any).cv;
-        // Read frame into OpenCV Mat
-        const src = cv.imread(pCanvas);
-        const gray = new cv.Mat();
-        const blurred = new cv.Mat();
-        const edges = new cv.Mat();
+        // Run YOLO detection at ~8 FPS max
+        const detections = await detectYolo(pCanvas, { scoreThreshold: 0.25, maxDetections: 3 });
+        setDetections(detections);
 
-        cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
-        cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
-        cv.Canny(blurred, edges, 50, 150);
-
-        const contours = new cv.MatVector();
-        const hierarchy = new cv.Mat();
-        cv.findContours(edges, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
-
-        let bestRect: { x: number; y: number; w: number; h: number } | null = null;
-        let bestArea = 0;
-        for (let i = 0; i < contours.size(); i++) {
-          const cnt = contours.get(i);
-          const rect = cv.boundingRect(cnt);
-          const area = rect.width * rect.height;
-          // Filter out tiny regions
-          if (area > bestArea && area > (pCanvas.width * pCanvas.height) * 0.02) {
-            bestArea = area;
-            bestRect = { x: rect.x, y: rect.y, w: rect.width, h: rect.height };
-          }
-          cnt.delete();
-        }
-
-        // Draw and classify
-        if (bestRect) {
-          setDetectedBox(bestRect);
-          // Draw box
+        // Draw and classify top detections
+        for (const det of detections) {
+          const { x, y, w, h, score } = det;
+          // Draw thicker boxes (~30% thicker than previous 2px -> ~2.6). Use 3px for clarity.
           oCtx.strokeStyle = '#22c55e';
-          oCtx.lineWidth = 2;
-          oCtx.strokeRect(bestRect.x, bestRect.y, bestRect.w, bestRect.h);
+          oCtx.lineWidth = 3;
+          oCtx.strokeRect(x, y, w, h);
 
-          // Throttled prediction
+          const key = `${Math.round(x)}-${Math.round(y)}-${Math.round(w)}-${Math.round(h)}`;
           const now = Date.now();
-          if (now - lastPredTimeRef.current > 1200) {
-            lastPredTimeRef.current = now;
+          const last = lastPredTimeRef.current[key] || 0;
+          if (now - last > 1000) {
+            lastPredTimeRef.current[key] = now;
+            // Crop ROI and classify with our waste classifier
             const roiCanvas = document.createElement('canvas');
-            roiCanvas.width = bestRect.w;
-            roiCanvas.height = bestRect.h;
+            roiCanvas.width = Math.max(1, Math.round(w));
+            roiCanvas.height = Math.max(1, Math.round(h));
             const roiCtx = roiCanvas.getContext('2d');
             if (roiCtx) {
-              roiCtx.drawImage(pCanvas, bestRect.x, bestRect.y, bestRect.w, bestRect.h, 0, 0, bestRect.w, bestRect.h);
-              const result = await predict(roiCanvas);
-              setPredictedLabel(`${result.category} ${(result.confidence * 100).toFixed(0)}%`);
+              roiCtx.drawImage(pCanvas, Math.max(0, Math.round(x)), Math.max(0, Math.round(y)), Math.round(w), Math.round(h), 0, 0, Math.round(w), Math.round(h));
+              try {
+                const result = await predict(roiCanvas);
+                setLabelsMap((prev) => ({ ...prev, [key]: `${result.category} ${(result.confidence * 100).toFixed(0)}%` }));
+              } catch {
+                // ignore classification errors
+              }
             }
           }
 
-          // Draw label
-          if (predictedLabel) {
-            const pad = 4;
-            oCtx.font = '14px sans-serif';
-            const textWidth = oCtx.measureText(predictedLabel).width;
-            const labelX = bestRect.x;
-            const labelY = Math.max(0, bestRect.y - 20);
-            oCtx.fillStyle = 'rgba(34,197,94,0.9)';
-            oCtx.fillRect(labelX, labelY, textWidth + pad * 2, 18);
-            oCtx.fillStyle = '#fff';
-            oCtx.fillText(predictedLabel, labelX + pad, labelY + 13);
-          }
-        } else {
-          setDetectedBox(null);
+          // Draw label at top-left of each box
+          const labelText = labelsMap[key] || `obj ${(score * 100).toFixed(0)}%`;
+          const pad = 4;
+          oCtx.font = '14px sans-serif';
+          const textWidth = oCtx.measureText(labelText).width;
+          const labelX = x;
+          const labelY = Math.max(0, y - 20);
+          oCtx.fillStyle = 'rgba(34,197,94,0.9)';
+          oCtx.fillRect(labelX, labelY, textWidth + pad * 2, 18);
+          oCtx.fillStyle = '#fff';
+          oCtx.fillText(labelText, labelX + pad, labelY + 13);
         }
-
-        // Cleanup mats
-        src.delete();
-        gray.delete();
-        blurred.delete();
-        edges.delete();
-        contours.delete();
-        hierarchy.delete();
       } catch (e) {
-        // If OpenCV not ready or an error occurs, skip this frame
+        // If detection fails, keep trying next frame
       }
 
       rafRef.current = requestAnimationFrame(loop);
@@ -197,18 +154,18 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
     // Default to full-frame capture
     let imageData: string | null = null;
 
-    if (detectedBox) {
-      // Prefer ROI if a detection exists
+    const top = detections[0];
+    if (top) {
       const roiCanvas = document.createElement('canvas');
-      roiCanvas.width = detectedBox.w;
-      roiCanvas.height = detectedBox.h;
+      roiCanvas.width = Math.max(1, Math.round(top.w));
+      roiCanvas.height = Math.max(1, Math.round(top.h));
       const roiCtx = roiCanvas.getContext('2d');
       const pCanvas = processCanvasRef.current;
       const pCtx = pCanvas.getContext('2d');
       if (roiCtx && pCtx) {
         // Ensure processing canvas has current frame
         pCtx.drawImage(video, 0, 0, pCanvas.width, pCanvas.height);
-        roiCtx.drawImage(pCanvas, detectedBox.x, detectedBox.y, detectedBox.w, detectedBox.h, 0, 0, detectedBox.w, detectedBox.h);
+        roiCtx.drawImage(pCanvas, Math.max(0, Math.round(top.x)), Math.max(0, Math.round(top.y)), Math.round(top.w), Math.round(top.h), 0, 0, Math.round(top.w), Math.round(top.h));
         imageData = roiCanvas.toDataURL('image/jpeg');
       }
     }
@@ -242,8 +199,8 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
       videoRef.current.srcObject = null;
     }
     setIsUsingCamera(false);
-    setDetectedBox(null);
-    setPredictedLabel(null);
+    setDetections([]);
+    setLabelsMap({});
   };
 
   const resetCapture = () => {
@@ -333,7 +290,7 @@ export function ImageCapture({ onImageCapture }: ImageCaptureProps) {
               <canvas ref={processCanvasRef} className="hidden" />
             </div>
             <div className="flex gap-2">
-              <Button onClick={async () => { await capturePhoto(); setCameraOpen(false); }} className="flex-1" disabled={!cvReady}>
+              <Button onClick={async () => { await capturePhoto(); setCameraOpen(false); }} className="flex-1" disabled={!yoloReady}>
                 <Camera className="w-4 h-4 mr-2" />
                 Capture & Classify
               </Button>

@@ -7,6 +7,8 @@ import { Building2, TrendingUp, MapPin, FileText, Lightbulb } from "lucide-react
 import { getAreas, getBins, getComplianceRateByArea, getCompositionByArea, getStatusCountsAcrossAll, getStatusCountsByArea, loadState, subscribeToStorage } from "@/lib/storage";
 import { WASTE_CATEGORIES } from "@/lib/constants";
 import { generateAreaInsightsText } from "@/lib/gemini";
+import ReactMarkdown from "react-markdown";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const pieColors = ["#10b981", "#3b82f6", "#6b7280", "#eab308", "#8b5cf6", "#ef4444"];
 
@@ -245,9 +247,11 @@ export function LocalBodyDashboard() {
                       <div className="text-sm text-destructive">{aiError}</div>
                     )}
                     {!aiLoading && !aiError && aiText && (
-                      <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap">
-                        {aiText}
-                      </div>
+                      <ScrollArea className="max-h-[60vh] md:max-h-[50vh] pr-4">
+                        <div className="prose prose-sm dark:prose-invert max-w-none">
+                          <ReactMarkdown>{aiText}</ReactMarkdown>
+                        </div>
+                      </ScrollArea>
                     )}
                     {!aiLoading && !aiError && !aiText && (
                       <div className="text-sm text-muted-foreground">No insights available.</div>

@@ -8,6 +8,8 @@ import { Truck, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { getAreas, getBins, getStatusCountsAcrossAll, getStatusCountsByArea, loadState, resetBin, subscribeToStorage } from "@/lib/storage";
 import { generateOperationsReportText } from "@/lib/gemini";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ReactMarkdown from "react-markdown";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export function WasteAgencyDashboard() {
   const [selectedArea, setSelectedArea] = useState<string>("");
@@ -56,8 +58,16 @@ export function WasteAgencyDashboard() {
     }
   };
 
+  const showBanner = globalCounts.full > 0;
+
   return (
     <div className="container mx-auto px-4 py-6 space-y-6">
+      {showBanner && (
+        <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-destructive">
+          Urgent: {globalCounts.full} full bin(s) detected across areas. Prioritize pickups.
+        </div>
+      )}
+
       <div className="flex items-center gap-3 mb-6">
         <Truck className="w-6 h-6 text-civic-primary" />
         <h2 className="text-2xl font-bold text-foreground">Waste Agency Operations</h2>
@@ -317,9 +327,11 @@ export function WasteAgencyDashboard() {
             {reportLoading && <div className="text-sm text-muted-foreground">Generating report…</div>}
             {!reportLoading && reportError && <div className="text-sm text-destructive">{reportError}</div>}
             {!reportLoading && !reportError && (
-              <div className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap">
-                {reportText || "No report available."}
-              </div>
+              <ScrollArea className="max-h-[70vh] pr-4">
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <ReactMarkdown>{reportText || "No report available."}</ReactMarkdown>
+                </div>
+              </ScrollArea>
             )}
             <div className="flex gap-2 pt-2">
               <Button

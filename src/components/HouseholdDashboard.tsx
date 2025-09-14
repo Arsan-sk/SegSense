@@ -8,6 +8,8 @@ import { ClassificationResult, ClassificationData } from "./ClassificationResult
 import { Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Home, TrendingUp, Award } from "lucide-react";
 import { addClassification, getAreas, getBins, loadState, subscribeToStorage } from "@/lib/storage";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Download } from "lucide-react";
 import { predict } from "@/lib/classifier";
 import { BIN_CAPACITY, WASTE_CATEGORIES } from "@/lib/constants";
 
@@ -68,6 +70,20 @@ export function HouseholdDashboard() {
   const complianceRate = wasteHistory.length > 0
     ? ((wasteHistory.filter((item) => item.isCorrect).length / wasteHistory.length) * 100).toFixed(1)
     : "0";
+
+  const exportCSV = () => {
+    if (!selectedBin) return;
+    const rows = ["Timestamp,Category,Confidence,Correct,Source", ...wasteHistory.map((h: any) => (
+      `${h.timestamp},${h.category},${Math.round(h.confidence*100)}%,${h.isCorrect ? 'Yes' : 'No'},${h.source}`
+    ))];
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${selectedArea}-${selectedDustbin}-history.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="container mx-auto px-4 py-6 space-y-6">
@@ -131,6 +147,29 @@ export function HouseholdDashboard() {
               <span className="text-sm text-muted-foreground">Fill Level</span>
               <Badge variant="outline">{selectedBin ? Math.round((selectedBin.count / (selectedBin.capacity || BIN_CAPACITY)) * 100) : 0}%</Badge>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Export & Consent */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Tools</CardTitle>
+            <CardDescription>Export your history and read consent info</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Button variant="outline" onClick={exportCSV} disabled={!selectedBin}>
+              <Download className="w-4 h-4 mr-2" /> Export History (CSV)
+            </Button>
+            <Dialog>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Image Consent & Privacy</DialogTitle>
+                </DialogHeader>
+                <p className="text-sm text-muted-foreground">
+                  Images are used to classify waste items. Avoid including people or sensitive content. For demos, raw images are not uploaded to servers; labels are stored locally.
+                </p>
+              </DialogContent>
+            </Dialog>
           </CardContent>
         </Card>
       </div>
